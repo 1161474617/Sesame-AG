@@ -1,0 +1,53 @@
+name: Manual Release Build
+
+on:
+  workflow_dispatch:
+
+env:
+  CI: "true"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: "oracle"
+          java-version: "17.0.1"
+          architecture: x64
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: Install Android SDK Packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+
+      - name: Build Release APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: Sesame-AG-Release-APKs
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
